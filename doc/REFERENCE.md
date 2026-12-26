@@ -413,7 +413,8 @@ N-port), and VACASK cannot yet (Touchstone import is planned).
   resistance is not modelled. Without a 0 Hz point in the .sNp, the equivalent
   circuit's DC is a guess of the fit, and every port gets a 1 uF DC block as well.
 - The export sets each via port's direction (`Z` or `-Z`) so that every via port has its signal metal on the same
-  end; the port map records it with each port's net and signal layer. Export again if the port map lacks them.
+  end, in the exported GDS and in the `.simcfg`; the port map records it with each port's net and signal layer.
+  Export again if the port map lacks them. The design layout keeps the drawn direction.
 - Test report: [doc/test_cascode_wrapper](test_cascode_wrapper/README.md).
 
 ## Headless use (scripts, AI agents)

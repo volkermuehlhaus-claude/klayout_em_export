@@ -42,20 +42,22 @@ def marker_box(layout, cell, marker):
     return None if region.is_empty() else region.bbox().to_dtype(layout.dbu)
 
 
-def _copy_port_shape(layout, shape, trans, target, target_layout):
-    """Copy a port shape unchanged: a via port is a zero-width line, which a Region would drop. User properties
-    (the port settings) are copied too; inserting into another layout does not carry them."""
+def _copy_port_shape(layout, shape, trans, target, target_layout, port_properties=None):
+    """Copy a port shape as it is: a via port is a zero-width line, which a Region would drop. User properties
+    (the port settings) are copied too, as port_properties(properties) returns them if given; inserting into another
+    layout does not carry them."""
     new = target.insert(shape, trans)
     if shape.prop_id:
-        new.prop_id = target_layout.properties_id(layout.properties(shape.prop_id))
+        properties = layout.properties(shape.prop_id)
+        new.prop_id = target_layout.properties_id(port_properties(properties) if port_properties else properties)
 
 
-def _copy_port_shapes(layout, cell, li, box, target, target_layout):
+def _copy_port_shapes(layout, cell, li, box, target, target_layout, port_properties=None):
     it = cell.begin_shapes_rec(li) if box is None else cell.begin_shapes_rec_touching(li, box)
     count = 0
     while not it.at_end():
         if not it.shape().is_text():
-            _copy_port_shape(layout, it.shape(), it.trans(), target, target_layout)
+            _copy_port_shape(layout, it.shape(), it.trans(), target, target_layout, port_properties)
             count += 1
         it.next()
     return count
@@ -73,16 +75,19 @@ def _is_kept(key, keep, purposes, ports, stackup=None):
 
 
 def export_flat(layout, cell, stackup, gds_path, box=None, purposes=(0,), cellname=None, selection=None,
-                port_layers=None, remove=None, with_ports=True, drop=(), extra=None, numbered_ports_only=False):
+                port_layers=None, remove=None, with_ports=True, drop=(), extra=None, numbered_ports_only=False,
+                port_properties=None):
     """Write cell, flattened and clipped to box (DBox in um, None = whole cell), to gds_path. With a selection
     (selection.Selection), only its shapes are written, uncut, and box is ignored.
 
     Kept: the stackup's GDS layers (derived layers by their sources) and the port layers (port_layer_numbers),
     only for the given purposes (datatypes); a stackup layer with a Datatype (stackup format 3.2) on that datatype
     instead, whatever the purposes are, as gds2palace reads it. Everything else is reported in result.dropped. Metal is merged per layer and cut
-    at the box edge; port shapes are copied unchanged if they touch the box. port_layers {layout port layer:
-    exported layer} renumbers the ports (ports.export_numbering). remove {GDS layer: Region} is cut out of those
-    layers (the replaced devices' own shapes below Metal1, devices.device_shapes).
+    at the box edge; port shapes are copied uncut if they touch the box. port_layers {layout port layer:
+    exported layer} renumbers the ports (ports.export_numbering). port_properties {layout port layer: function}
+    changes the user properties of the exported port shapes (ports.export_properties); the layout keeps its own.
+    remove {GDS layer: Region} is cut out of those layers (the replaced devices' own shapes below Metal1,
+    devices.device_shapes).
     Thermal export (thermal.py): with_ports False leaves the port shapes out, drop leaves out these stackup layer
     numbers, extra {(layer, datatype): Region} is written as given (heat sources, region outline).
     numbered_ports_only: only the port layers in port_layers are written (a piece of a split region: the other
@@ -90,6 +95,7 @@ def export_flat(layout, cell, stackup, gds_path, box=None, purposes=(0,), cellna
     """
     port_layers = port_layers or {}
     remove = remove or {}
+    port_properties = port_properties or {}
     keep = set(stackup.gds_layers()) - set(drop)
     ports = set(port_layer_numbers(stackup)) if with_ports else set()
     clip = None if box is None or selection is not None else box.to_itype(layout.dbu)
@@ -111,7 +117,7 @@ def export_flat(layout, cell, stackup, gds_path, box=None, purposes=(0,), cellna
                 result.dropped[key] = result.dropped.get(key, 0) + 1
                 continue
             out = (port_layers.get(key[0], key[0]), key[1])
-            _copy_port_shape(layout, shape, trans, top.shapes(em.layer(*out)), em)
+            _copy_port_shape(layout, shape, trans, top.shapes(em.layer(*out)), em, port_properties.get(key[0]))
             result.kept[out] = result.kept.get(out, 0) + 1
         _insert_extra(em, top, extra, result)
         em.write(gds_path)
@@ -132,7 +138,7 @@ def export_flat(layout, cell, stackup, gds_path, box=None, purposes=(0,), cellna
             key = (port_layers.get(info.layer, info.layer), info.datatype)
         target = em.layer(*key)
         if is_port:
-            count = _copy_port_shapes(layout, cell, li, clip, top.shapes(target), em)
+            count = _copy_port_shapes(layout, cell, li, clip, top.shapes(target), em, port_properties.get(info.layer))
         else:
             region = pya.Region(cell.begin_shapes_rec(li) if clip is None else cell.begin_shapes_rec_touching(li, clip))
             if clip is not None:

@@ -7,6 +7,7 @@ with an integer key, because GDS keeps only integer keys:
 Short on purpose: some GDS tools cut property values after 126 characters.
 """
 import json
+import re
 import pya
 
 from .export import EM_REGION, marker_box, port_layer_numbers
@@ -245,6 +246,25 @@ def export_directions(ports, nets, stackup):
         if above is not None:
             out[layer] = "Z" if above else "-Z"
     return out
+
+
+def with_direction(text, direction):
+    """The settings text of a via port (PROP_KEY) with this direction, everything else in it as it is. Any other text
+    (an in-plane port, not a port's settings) comes back unchanged."""
+    settings = PortSettings.decode(text)
+    if settings is None or not settings.is_via:
+        return text
+    return re.sub(r"(?<=[:;])dir=[^;]*", f"dir={direction}", text, count=1)
+
+
+def export_properties(directions):
+    """{layout port layer: function} for export_flat's port_properties: the exported port shapes get the direction
+    of export_directions, the one that the .simcfg has, so a program that reads the ports from the GDS gets the same
+    model. The other properties (device, piece, ...) stay."""
+    def function(direction):
+        return lambda properties: [[key, with_direction(value, direction) if key == PROP_KEY else value]
+                                   for key, value in properties]
+    return {layer: function(direction) for layer, direction in directions.items()}
 
 
 def export_port_numbers(numbering):

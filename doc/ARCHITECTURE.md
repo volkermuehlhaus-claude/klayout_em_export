@@ -172,11 +172,12 @@ settings file and opening setupEM / EMStudio, and `cli.py` the request handling.
    available port layers in order.
 4. **Device shapes** (`devices.device_shapes`): the shapes of replaced devices below their pins, removed from the
    export.
-5. **Write the GDS** (`export.export_flat`): flat, only stackup layers and port layers, metal merged per layer and
-   cut at the box, port shapes copied unchanged (zero-width lines would not survive merging), dropped layers
-   reported.
-6. **Nets and directions** (`connectivity.check_ground`, `port_nets`, `ports.export_directions`): each port's net
+5. **Nets and directions** (`connectivity.check_ground`, `port_nets`, `ports.export_directions`): each port's net
    and signal layer; each via port gets `Z` or `-Z` so its signal metal is on the same end as for all others.
+6. **Write the GDS** (`export.export_flat`): flat, only stackup layers and port layers, metal merged per layer and
+   cut at the box, dropped layers reported. Port shapes are copied uncut and unmerged (zero-width lines would not
+   survive merging) with their properties; only the direction in property 200 becomes that of step 5
+   (`ports.export_properties`), as in the `.simcfg`. The design layout keeps the drawn direction.
 7. **Write `<name>.simcfg`** (`simcfg.write_simcfg`) with the complete ports only, and **`<name>_portmap.json`**
    (`ports.port_map`).
 8. Optionally open the `.simcfg` in setupEM (`setupEM -simcfg <file>`), as chosen in the export dialog.
@@ -538,7 +539,7 @@ sg13g2 technology (no SG13_dev library, no SG13 menu).
 | Thermal export | `test_thermal.py`: the cascode, one heat source per device equal to the PDK's heat shapes, marker layers past 299 around the stackup's, no ports or REF patches, export again keeps powers, boundaries and instance names; names from IHP's LVS deck, flat and with a subcircuit (PDK and `klayout_em_export_tests/testcases/lvs_cascode` needed) |
 | Version | `test_version.py` (plain Python): `grain.xml` and `__version__` agree (the EM panel's title shows it), the user's guide names it; `test_update.py` (plain Python, no network: a fake fetch): Check for Updates with a newer, the same and an older release, the change log shown, a failed request |
 | Stackup parser | `test_stackup_drift.py` (plain Python): z positions against gds2palace's `util_stackup_reader.py` for every stackup in the sibling repos `gds2palace_ihp_sg13g2` and `EMStudio` |
-| Ports | `test_ports.py`, `test_locate.py`, `test_numbering.py`, `test_portlayers.py`, `test_boundary.py` |
+| Ports | `test_ports.py`, `test_locate.py`, `test_numbering.py`, `test_portlayers.py`, `test_boundary.py`, `test_export_directions.py` (the exported GDS and the `.simcfg` have the same port settings: whole cell, box, selection, split region) |
 | Ground and nets | `test_ground.py`, `test_unconnected.py`, `test_density.py` (Fill Density Holes and Merge Metal: the rule, what is merged and what stays, exact geometry on the FMD layouts if present), `test_dummyfill.py` (Remove Dummy Fill: what is fill and what stays, vias and devices unchanged on the FMD layouts) |
 | Devices | `test_devices.py`, `test_mosfets.py`, `test_resistors.py`, `test_replaced_devices.py` (selection patches, ground voting, moved devices) (PDK needed) |
 | Thermal panel | `test_panel_thermal.py`: the Thermal tab on the cascode: EM steps hidden, the heat sources with the export's layers, names from the LVS database or else the last export, a missing LVS database, the placeholder boundary and a chosen one, the EM region box (PDK and `lvs_cascode` needed) |

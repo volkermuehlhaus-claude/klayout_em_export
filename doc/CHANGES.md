@@ -39,6 +39,14 @@ ports. After an update, press Create Model in setupEM again: the model script st
 - setupEM 0.27.0 comes with the 300 µm stackups only. If your layout uses a stackup from setupEM's `data` folder and the
   panel doesn't find it any more, choose it again: the earlier files are in the subfolder `data/previous`.
 
+### Fixes
+
+**Port directions in the exported GDS.**  
+The export chooses the direction of each via port, `Z` or `-Z`. Only the `.simcfg` had this direction, the exported GDS
+kept the drawn one. The two were different for a port drawn as `Z` whose ground is above the signal metal. Now both
+files have the same direction. setupEM reads the `.simcfg`, so its models were right. If you use a program that reads
+the ports from the GDS file, export again. The ports in your own layout stay as you drew them.
+
 ## 0.9.1 (14 December 2026)
 
 ### New

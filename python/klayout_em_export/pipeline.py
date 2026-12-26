@@ -12,7 +12,7 @@ from .devices import device_shapes, find_devices, mark_replaced, orphaned_tags, 
 from .boundary import port_wall_sides
 from .export import EM_REGION, export_flat   # noqa: F401  (EM_REGION is this module's public name for it)
 from .ports import (check_ports, collect_ports, export_directions, export_numbering, export_port_numbers,
-                    is_complete, port_map, ports_of, simcfg_ports)
+                    export_properties, is_complete, port_map, ports_of, simcfg_ports)
 from .simcfg import em_export_purposes, own_setup_files, read_simcfg, update_variants, write_simcfg
 
 # persisted layout meta info, saved with the layout (gui.py also mirrors it into the settings file)
@@ -148,12 +148,6 @@ def export_em(layout, cell, stackup, gds_path, technology, box=None, selection=N
     remove = device_shapes(layout, devices, stackup)    # replaced devices: their shapes below the pins
     base = os.path.splitext(gds_path)[0]
     purposes = em_export_purposes(base + ".simcfg", layout_file)[0]
-    if selection is not None:
-        result = export_flat(layout, cell, stackup, gds_path, selection=selection, purposes=purposes,
-                             port_layers=numbering, remove=remove)
-    else:
-        result = export_flat(layout, cell, stackup, gds_path, box=box, purposes=purposes, port_layers=numbering,
-                             remove=remove, numbered_ports_only=given)
     check = check_ground(layout, cell, stackup, _clip(layout, box), seeds, ports)
     net_shapes = {}
     nets = port_nets(ports, check, net_shapes)
@@ -161,6 +155,13 @@ def export_em(layout, cell, stackup, gds_path, technology, box=None, selection=N
     labels = net_labels(layout, cell, set(check.metals), getattr(technology, "NET_LABEL_DATATYPES", None))
     net_names = port_net_names(ports, nets, net_shapes, labels)
     directions = export_directions(ports, nets, stackup)    # every via port: signal metal on the same end
+    # the GDS and the .simcfg get the same directions
+    if selection is not None:
+        result = export_flat(layout, cell, stackup, gds_path, selection=selection, purposes=purposes,
+                             port_layers=numbering, remove=remove, port_properties=export_properties(directions))
+    else:
+        result = export_flat(layout, cell, stackup, gds_path, box=box, purposes=purposes, port_layers=numbering,
+                             remove=remove, numbered_ports_only=given, port_properties=export_properties(directions))
     port_list = simcfg_ports(ports, numbering, directions)
     # in-plane ports on the region's edge: those sides are port walls (ports made with Create Proposed Ports as
     # port walls, or drawn by hand there)
